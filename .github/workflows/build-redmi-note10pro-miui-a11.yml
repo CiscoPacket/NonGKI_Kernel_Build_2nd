@@ -36,7 +36,7 @@ env:
   KERNELSU_AUTO_FORK : "bakasu" # xxksu, rsuntk , next, bakasu and sukisu
 
   SUSFS_ENABLE : true
-  SUSFS_FIXED : false
+  SUSFS_FIXED : true
 
   # 注意：请替换为适配 chopin 的 AnyKernel3 仓库，或将 PACK_METHOD 改为 MKBOOTIMG 并填写 BOOT_SOURCE
   AK3_SOURCE : "https://github.com/GengWei1997/anykernel.git"
@@ -57,11 +57,11 @@ env:
 
   KERNELSU_METHOD: "shell" # shell, manual and only.
 
-  PATCHES_SOURCE: "JackA1ltman/NonGKI_Kernel_Patches"
-  PATCHES_BRANCH: "mi_kernel"
+  PATCHES_SOURCE: "CiscoPacket/NonGKI_Kernel_Build_2nd" # [your_name]/[your_patch] -> gooder123/NonGKI_Patcher
+  PATCHES_BRANCH: "mainline" # [your_branch] -> main
 
-  SUSFS_FOLDER_FIXED: ""
-  SUSFS_PATCH_FIXED: ""
+  SUSFS_FOLDER_FIXED: "Patches" # Fill in your patch prefix directory here. Leave it blank if there isn't one. -> your_folder
+  SUSFS_PATCH_FIXED: "susfs_chopin_fixed" # Fill in your patches here. If there are multiple patches, please separate them with a comma. Leave it blank if there isn't one. -> patch1,patch2
 
   REKERNEL_ENABLE: "false" # if u need Re:Kernel.
   DROIDSPACES_ENABLE: "true" # if u need Droidspaces or LXC/Docker.
