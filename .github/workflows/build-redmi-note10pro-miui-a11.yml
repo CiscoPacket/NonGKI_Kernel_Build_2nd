@@ -127,6 +127,8 @@ jobs:
           fi
           sed -i -E 's/^all:[[:space:]]+Image\.gz \$\(KBUILD_DTBS\).*/all:\tImage.gz/' arch/arm64/Makefile
           grep -n '^all:' arch/arm64/Makefile
+          sed -i 's/^obj-\$(CONFIG_VIDEO_MEDIATEK_VCU) += mtk-vcu.o mtk_vcodec_mem.o$/obj-$(CONFIG_VIDEO_MEDIATEK_VCU) += mtk-vcu.o/' drivers/media/platform/mtk-vcu/Makefile
+          grep -n 'CONFIG_VIDEO_MEDIATEK_VCU' drivers/media/platform/mtk-vcu/Makefile
 
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
