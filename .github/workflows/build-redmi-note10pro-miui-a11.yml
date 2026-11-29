@@ -136,59 +136,26 @@ jobs:
           sed -i 's/^obj-\$(CONFIG_VIDEO_MEDIATEK_VCU) += mtk-vcu.o mtk_vcodec_mem.o$/obj-$(CONFIG_VIDEO_MEDIATEK_VCU) += mtk-vcu.o/' drivers/media/platform/mtk-vcu/Makefile
           grep -n 'CONFIG_VIDEO_MEDIATEK_VCU' drivers/media/platform/mtk-vcu/Makefile
 
-          # 1. 取 WiFi 驱动源码，位置必须是 $GITHUB_WORKSPACE/vendor/mediatek/kernel_modules
-          mkdir -p $GITHUB_WORKSPACE/vendor/mediatek
-          git clone --depth 1 -b chopin-r-oss \
-            https://github.com/MiCode/MTK_kernel_modules.git \
-            $GITHUB_WORKSPACE/vendor/mediatek/kernel_modules
+          # ===== Wi-Fi: 使用 miyoubi 社区内核里已适配 chopin 的内置 connectivity 驱动 =====
+          # 该目录内置编译（CONFIG_WLAN_DRV_BUILD_IN 在其 Makefile 内 export），
+          # 且已修复 u_int32_t / gConEmi* extern / _g_boot_mode / g_RstOffComp 等符号冲突。
+          MIYOUBI="$RUNNER_TEMP/miyoubi_kernel"
+          git clone --depth 1 -b android-4.14-stable \
+            https://github.com/miyoubi/kernel_xiaomi_mt6893.git "$MIYOUBI"
 
-          # 2. 让内核 Makefile 生成绝对路径的软链接（O=out 时相对路径会失效）
           cd $GITHUB_WORKSPACE/device_kernel
-          sed -i -E 's|^([[:space:]]*ABS_PATH_TO_(WMT\|WLAN_CHR\|WLAN)_DRV[[:space:]]*=[[:space:]]*)(.*)$|\1$(abspath \3)|' \
-            drivers/misc/mediatek/connectivity/Makefile
-          grep -n 'ABS_PATH_TO_' drivers/misc/mediatek/connectivity/Makefile
+          CONN=drivers/misc/mediatek/connectivity
+          test -f "$MIYOUBI/$CONN/Makefile"
+          rm -rf "$CONN"
+          cp -r "$MIYOUBI/$CONN" "$CONN"
+          grep -n 'CONFIG_WLAN_DRV_BUILD_IN\|PATH_TO_WLAN_DRV' "$CONN/Makefile"
 
-          # 3. 将 Wi-Fi 与 conninfra 设为内置（=y），匹配 PACK_KMODULES=false
-          DEFCONFIG="arch/arm64/configs/chopin_user_defconfig"
-          echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> "$DEFCONFIG"
-          sed -i 's/^CONFIG_MTK_CONN_INFRA=m/CONFIG_MTK_CONN_INFRA=y/' "$DEFCONFIG"
-          echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> "$GITHUB_ENV"
-
-          # 4. 下载补丁、清除 CRLF 并使用 -l 忽略空格与 Tab 差异
-          curl -fsSL https://raw.githubusercontent.com/CiscoPacket/NonGKI_Kernel_Build_2nd/refs/heads/mainline/Patches/wlan_gen4m_u_int32_fix.patch -o /tmp/wlan_gen4m_u_int32_fix.patch
-          sed -i 's/\r$//' /tmp/wlan_gen4m_u_int32_fix.patch
-          TARGET_FILES=$(find "$GITHUB_WORKSPACE/vendor/mediatek/kernel_modules" -path "*/chips/soc3_0/soc3_0.c")
-          test -n "$TARGET_FILES"
-          for f in $TARGET_FILES; do
-            patch -l --batch "$f" < /tmp/wlan_gen4m_u_int32_fix.patch
-            grep -n 'u4GPIO10' "$f"
-          done
-
-          # 5. 修复内置模式下 Clang 11 (-fno-common) 的 5 个重复全局符号冲突
-          GEN4M_DIR="$GITHUB_WORKSPACE/vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m"
-
-          # 5.1 将 gl_rst.c 中的 g_RstOffComp 改为 extern 引用
-          sed -i -E '/^[[:space:]]*(extern|static)\b/! s/^([[:space:]]*[A-Za-z_][A-Za-z0-9_[:space:]\*]*[[:space:]\*]g_RstOffComp)[[:space:]]*;/extern \1;/' \
-            "$GEN4M_DIR/os/linux/gl_rst.c"
-
-          # 5.2 将 soc3_0.c 中的 gConEmiPhyBase / gConEmiSize 改为 extern 引用
-          sed -i -E '/^[[:space:]]*(extern|static)\b/! s/^([[:space:]]*[A-Za-z_][A-Za-z0-9_[:space:]\*]*[[:space:]\*](gConEmiPhyBase|gConEmiSize))[[:space:]]*;/extern \1;/' \
-            "$GEN4M_DIR/chips/soc3_0/soc3_0.c"
-
-          # 5.3 将 mddp.c 中的 g_boot_mode 改为 extern 引用
-          sed -i -E '/^[[:space:]]*(extern|static)\b/! s/^([[:space:]]*[A-Za-z_][A-Za-z0-9_[:space:]\*]*[[:space:]\*]g_boot_mode)[[:space:]]*(=[^;]*)?;/extern \1;/' \
-            "$GEN4M_DIR/mgmt/mddp.c"
-
-          # 5.4 重命名 gen4m 内的 fw_entry，避免与触摸屏驱动 nt36xxx_fw_update.c 冲突
+          # 重命名 gen4m 内的 fw_entry，避免与触摸屏驱动 nt36xxx_fw_update.c 的全局符号冲突
+          GEN4M_DIR="$CONN/wlan/core/gen4m"
           find "$GEN4M_DIR" -type f \( -name "*.c" -o -name "*.h" \) -exec \
             sed -i -E 's/\bfw_entry\b/wlan_gen4m_fw_entry/g' {} +
+          grep -rn 'wlan_gen4m_fw_entry' "$GEN4M_DIR/os/linux/gl_kal.c" | head -5
 
-          # 5.5 打印修改后的声明行进行校验
-          grep -nE 'g_RstOffComp|gConEmiPhyBase|gConEmiSize|g_boot_mode|wlan_gen4m_fw_entry' \
-            "$GEN4M_DIR/os/linux/gl_rst.c" \
-            "$GEN4M_DIR/chips/soc3_0/soc3_0.c" \
-            "$GEN4M_DIR/mgmt/mddp.c" \
-            "$GEN4M_DIR/os/linux/gl_kal.c"
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
 
