@@ -125,6 +125,8 @@ jobs:
             mv "$GITHUB_WORKSPACE/clang-custom/bin/ld" "$GITHUB_WORKSPACE/clang-custom/bin/ld.proton.host.bak"
             echo "[+] sidelined proton host ld"
           fi
+          export CLANG_PATH="$GITHUB_WORKSPACE/clang-custom"
+          export PATH="$CLANG_PATH/bin:$PATH"
           which clang
           clang --version
           clang -target aarch64-linux-gnu -fstack-protector-strong -x c -c /dev/null -o /tmp/ssp-test.o
