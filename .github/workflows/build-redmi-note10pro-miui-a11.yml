@@ -163,6 +163,32 @@ jobs:
             patch -l --batch "$f" < /tmp/wlan_gen4m_u_int32_fix.patch
             grep -n 'u4GPIO10' "$f"
           done
+
+          # 5. 修复内置模式下 Clang 11 (-fno-common) 的 5 个重复全局符号冲突
+          GEN4M_DIR="$GITHUB_WORKSPACE/vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m"
+
+          # 5.1 将 gl_rst.c 中的 g_RstOffComp 改为 extern 引用
+          sed -i -E '/^[[:space:]]*(extern|static)\b/! s/^([[:space:]]*[A-Za-z_][A-Za-z0-9_[:space:]\*]*[[:space:]\*]g_RstOffComp)[[:space:]]*;/extern \1;/' \
+            "$GEN4M_DIR/os/linux/gl_rst.c"
+
+          # 5.2 将 soc3_0.c 中的 gConEmiPhyBase / gConEmiSize 改为 extern 引用
+          sed -i -E '/^[[:space:]]*(extern|static)\b/! s/^([[:space:]]*[A-Za-z_][A-Za-z0-9_[:space:]\*]*[[:space:]\*](gConEmiPhyBase|gConEmiSize))[[:space:]]*;/extern \1;/' \
+            "$GEN4M_DIR/chips/soc3_0/soc3_0.c"
+
+          # 5.3 将 mddp.c 中的 g_boot_mode 改为 extern 引用
+          sed -i -E '/^[[:space:]]*(extern|static)\b/! s/^([[:space:]]*[A-Za-z_][A-Za-z0-9_[:space:]\*]*[[:space:]\*]g_boot_mode)[[:space:]]*(=[^;]*)?;/extern \1;/' \
+            "$GEN4M_DIR/mgmt/mddp.c"
+
+          # 5.4 重命名 gen4m 内的 fw_entry，避免与触摸屏驱动 nt36xxx_fw_update.c 冲突
+          find "$GEN4M_DIR" -type f \( -name "*.c" -o -name "*.h" \) -exec \
+            sed -i -E 's/\bfw_entry\b/wlan_gen4m_fw_entry/g' {} +
+
+          # 5.5 打印修改后的声明行进行校验
+          grep -nE 'g_RstOffComp|gConEmiPhyBase|gConEmiSize|g_boot_mode|wlan_gen4m_fw_entry' \
+            "$GEN4M_DIR/os/linux/gl_rst.c" \
+            "$GEN4M_DIR/chips/soc3_0/soc3_0.c" \
+            "$GEN4M_DIR/mgmt/mddp.c" \
+            "$GEN4M_DIR/os/linux/gl_kal.c"
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
 
