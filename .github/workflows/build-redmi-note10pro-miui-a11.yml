@@ -61,7 +61,7 @@ env:
   PATCHES_BRANCH: "mainline" # [your_branch] -> main
 
   SUSFS_FOLDER_FIXED: "Patches" # Fill in your patch prefix directory here. Leave it blank if there isn't one. -> your_folder
-  SUSFS_PATCH_FIXED: "susfs_chopin_fixed,wlan_gen4m_u_int32_fix" # Fill in your patches here. If there are multiple patches, please separate them with a comma. Leave it blank if there isn't one. -> patch1,patch2
+  SUSFS_PATCH_FIXED: "susfs_chopin_fixed" # Fill in your patches here. If there are multiple patches, please separate them with a comma. Leave it blank if there isn't one. -> patch1,patch2
 
   REKERNEL_ENABLE: "false" # if u need Re:Kernel.
   DROIDSPACES_ENABLE: "true" # if u need Droidspaces or LXC/Docker.
@@ -146,6 +146,9 @@ jobs:
 
           # 3. 打开内置模式，对之后所有步骤生效
           echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> $GITHUB_ENV
+
+          curl -C - --progress-bar -L https://raw.githubusercontent.com/CiscoPacket/NonGKI_Kernel_Build_2nd/refs/heads/mainline/Patches/wlan_gen4m_u_int32_fix.patch -o wlan_gen4m_u_int32_fix.patch
+          patch -p1 -F 3 < wlan_gen4m_u_int32_fix.patch
 
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
