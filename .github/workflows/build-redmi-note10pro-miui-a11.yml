@@ -125,10 +125,27 @@ jobs:
             mv "$GITHUB_WORKSPACE/clang-custom/bin/ld" "$GITHUB_WORKSPACE/clang-custom/bin/ld.proton.host.bak"
             echo "[+] sidelined proton host ld"
           fi
+
           sed -i -E 's/^all:[[:space:]]+Image\.gz \$\(KBUILD_DTBS\).*/all:\tImage.gz/' arch/arm64/Makefile
           grep -n '^all:' arch/arm64/Makefile
+
           sed -i 's/^obj-\$(CONFIG_VIDEO_MEDIATEK_VCU) += mtk-vcu.o mtk_vcodec_mem.o$/obj-$(CONFIG_VIDEO_MEDIATEK_VCU) += mtk-vcu.o/' drivers/media/platform/mtk-vcu/Makefile
           grep -n 'CONFIG_VIDEO_MEDIATEK_VCU' drivers/media/platform/mtk-vcu/Makefile
+
+          # 1. 取 WiFi 驱动源码，位置必须是 $GITHUB_WORKSPACE/vendor/mediatek/kernel_modules
+          mkdir -p $GITHUB_WORKSPACE/vendor/mediatek
+          git clone --depth 1 -b chopin-r-oss \
+            https://github.com/MiCode/MTK_kernel_modules.git \
+            $GITHUB_WORKSPACE/vendor/mediatek/kernel_modules
+
+          # 2. 让内核 Makefile 生成绝对路径的软链接（O=out 时相对路径会失效）
+          cd $GITHUB_WORKSPACE/device_kernel
+          sed -i -E 's|^([[:space:]]*ABS_PATH_TO_(WMT\|WLAN_CHR\|WLAN)_DRV[[:space:]]*=[[:space:]]*)(.*)$|\1$(abspath \3)|' \
+            drivers/misc/mediatek/connectivity/Makefile
+          grep -n 'ABS_PATH_TO_' drivers/misc/mediatek/connectivity/Makefile
+
+          # 3. 打开内置模式，对之后所有步骤生效
+          echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> $GITHUB_ENV
 
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
