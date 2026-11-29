@@ -152,7 +152,8 @@ jobs:
           echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> $GITHUB_ENV
 
           curl -C - --progress-bar -L https://raw.githubusercontent.com/CiscoPacket/NonGKI_Kernel_Build_2nd/refs/heads/mainline/Patches/wlan_gen4m_u_int32_fix.patch -o wlan_gen4m_u_int32_fix.patch
-          patch -p1 --batch drivers/misc/mediatek/connectivity/wlan_drv_gen4m/chips/soc3_0/soc3_0.c < wlan_gen4m_u_int32_fix.patch
+          patch -d $GITHUB_WORKSPACE/vendor/mediatek/kernel_modules -p1 --batch < wlan_gen4m_u_int32_fix.patch
+          grep -n 'u4GPIO10' $GITHUB_WORKSPACE/vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m/chips/soc3_0/soc3_0.c
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
 
