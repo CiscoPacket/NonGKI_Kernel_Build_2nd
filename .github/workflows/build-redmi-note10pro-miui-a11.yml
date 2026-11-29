@@ -10,7 +10,7 @@ env:
   DEVICE_CODENAME : "chopin"
 
   CUSTOM_CMDS : "CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_COMPAT=arm-linux-gnueabi- CC=clang HOSTCC=clang CLANG_TRIPLE=aarch64-linux-gnu- AS=clang LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip"
-  EXTRA_CMDS : "LOCALVERSION=-Marisa-r23"
+  EXTRA_CMDS : ""
 
   KERNEL_SOURCE : "https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git"
   KERNEL_BRANCH : "chopin-r-oss"
@@ -47,7 +47,7 @@ env:
   NEED_DTBO : false
   NEED_SAFE_DTBO : false
 
-  ROM_TEXT : "miui_marisa_r23"
+  ROM_TEXT : "miui_a11"
 
   # Other env
   PYTHON_VERSION: "3" # Only 2(Ubuntu 22.04 and Ubuntu 20.04) or 3(Any OS Versions).
@@ -125,6 +125,8 @@ jobs:
             mv "$GITHUB_WORKSPACE/clang-custom/bin/ld" "$GITHUB_WORKSPACE/clang-custom/bin/ld.proton.host.bak"
             echo "[+] sidelined proton host ld"
           fi
+          sed -i -E 's/^all:[[:space:]]+Image\.gz \$\(KBUILD_DTBS\).*/all:\tImage.gz/' arch/arm64/Makefile
+          grep -n '^all:' arch/arm64/Makefile
 
       - name: 🧰 Patch Kernel of Re:Kernel
         uses: ./.github/workflows/patch-rekernel
