@@ -148,16 +148,19 @@ jobs:
             drivers/misc/mediatek/connectivity/Makefile
           grep -n 'ABS_PATH_TO_' drivers/misc/mediatek/connectivity/Makefile
 
-          # 3. 打开内置模式，对之后所有步骤生效
-          echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> $GITHUB_ENV
+          # 3. 将 Wi-Fi 与 conninfra 设为内置（=y），匹配 PACK_KMODULES=false
+          DEFCONFIG="arch/arm64/configs/chopin_user_defconfig"
+          echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> "$DEFCONFIG"
+          sed -i 's/^CONFIG_MTK_CONN_INFRA=m/CONFIG_MTK_CONN_INFRA=y/' "$DEFCONFIG"
+          echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> "$GITHUB_ENV"
 
+          # 4. 下载补丁、清除 CRLF 并使用 -l 忽略空格与 Tab 差异
           curl -fsSL https://raw.githubusercontent.com/CiscoPacket/NonGKI_Kernel_Build_2nd/refs/heads/mainline/Patches/wlan_gen4m_u_int32_fix.patch -o /tmp/wlan_gen4m_u_int32_fix.patch
+          sed -i 's/\r$//' /tmp/wlan_gen4m_u_int32_fix.patch
           TARGET_FILES=$(find "$GITHUB_WORKSPACE/vendor/mediatek/kernel_modules" -path "*/chips/soc3_0/soc3_0.c")
-          echo "[+] Found target file(s):"
-          echo "$TARGET_FILES"
           test -n "$TARGET_FILES"
           for f in $TARGET_FILES; do
-            patch --batch "$f" < /tmp/wlan_gen4m_u_int32_fix.patch
+            patch -l --batch "$f" < /tmp/wlan_gen4m_u_int32_fix.patch
             grep -n 'u4GPIO10' "$f"
           done
       - name: 🧰 Patch Kernel of Re:Kernel
