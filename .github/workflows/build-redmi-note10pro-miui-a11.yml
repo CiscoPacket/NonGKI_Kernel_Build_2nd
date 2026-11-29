@@ -106,6 +106,10 @@ jobs:
       - name: ⌛️ Compilation environment preparation
         uses: ./.github/workflows/build-env
 
+      - name: Configure APT mirror priority for GitHub Actions
+        run: |
+          printf "http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n" | sudo tee /etc/apt/apt-mirrors.txt
+
       - name: ⚙️ Get neccssary tools
         uses: ./.github/workflows/build-ready
 
