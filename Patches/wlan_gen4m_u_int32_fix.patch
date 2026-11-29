@@ -1,6 +1,6 @@
-diff --git a/connectivity/wlan/core/gen4m/chips/soc3_0/soc3_0.c b/connectivity/wlan/core/gen4m/chips/soc3_0/soc3_0.c
---- a/connectivity/wlan/core/gen4m/chips/soc3_0/soc3_0.c
-+++ b/connectivity/wlan/core/gen4m/chips/soc3_0/soc3_0.c
+diff --git a/wlan_drv_gen4m/chips/soc3_0/soc3_0.c b/wlan_drv_gen4m/chips/soc3_0/soc3_0.c
+--- a/wlan_drv_gen4m/chips/soc3_0/soc3_0.c
++++ b/wlan_drv_gen4m/chips/soc3_0/soc3_0.c
 @@ -2644,1 +2644,1 @@
 -		u_int32 u4GPIO10 = 0x0;
 +		unsigned int u4GPIO10 = 0x0;
