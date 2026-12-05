@@ -1,0 +1,980 @@
+--- a/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/btmtk_btif_main.c
++++ b/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/btmtk_btif_main.c
+@@ -792,7 +792,7 @@
+  * Return Value:
+  *     0 if success, otherwise error code
+  */
+-int32_t btmtk_btif_close()
++int32_t btmtk_btif_close(void)
+ {
+ 	int32_t ret = 0;
+ 
+--- a/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/btmtk_dbg.c
++++ b/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/btmtk_dbg.c
+@@ -389,6 +389,7 @@
+ 	return ret;
+ }
+ 
++#ifndef MTK_WCN_BUILT_IN_DRIVER
+ int osal_strtol(const char *str, unsigned int adecimal, long *res)
+ {
+ 	if (sizeof(long) == 4)
+@@ -396,6 +397,9 @@
+ 	else
+ 		return kstrtol(str, adecimal, res);
+ }
++#else
++extern int osal_strtol(const char *str, unsigned int adecimal, long *res);
++#endif
+ 
+ void bt_dbg_user_trx_cb(char *buf, int len)
+ {
+--- a/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/btmtk_irq.c
++++ b/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/btmtk_irq.c
+@@ -63,7 +63,7 @@
+  *     0 if success, otherwise error code
+  *
+  */
+-void bt_report_hw_error()
++void bt_report_hw_error(void)
+ {
+ 	const uint8_t HCI_EVT_HW_ERROR[] = {0x04, 0x10, 0x01, 0x00};
+ 	btmtk_recv(g_bdev->hdev, HCI_EVT_HW_ERROR, sizeof(HCI_EVT_HW_ERROR));
+--- a/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/Makefile
++++ b/drivers/misc/mediatek/connectivity/bt/mt66xx/connac2/Makefile
+@@ -5,8 +5,8 @@
+ ###############################################################################
+ # Necessary Check
+ 
+-ifeq ($(AUTOCONF_H),)
+-    $(error AUTOCONF_H is not defined)
++ifneq ($(KERNEL_OUT),)
++    ccflags-y += -imacros $(KERNEL_OUT)/include/generated/autoconf.h
+ endif
+ 
+ $(warning connac20 bt driver: _MTK_BT_CHIP = $(_MTK_BT_CHIP))
+@@ -29,7 +29,7 @@
+ USE_DEVICE_NODE := y
+ #CUSTOMER_FW_UPDATE := y
+ 
+-ccflags-y += -imacros $(AUTOCONF_H) -DCHIP_IF_BTIF
++ccflags-y += -DCHIP_IF_BTIF
+ 
+ # Customized feature, load 1b fw bin
+ #ccflags-y += -D BT_CUS_FEATURE
+@@ -59,8 +59,8 @@
+ # ---------------------------------------------------
+ # Include Path
+ # ---------------------------------------------------
+-CONN_INFRA_SRC := $(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra
+-WMT_SRC := $(TOP)/vendor/mediatek/kernel_modules/connectivity/common
++CONN_INFRA_SRC := $(srctree)/drivers/misc/mediatek/connectivity/conninfra
++WMT_SRC := $(srctree)/drivers/misc/mediatek/connectivity/common
+ BTIF_SRC := $(srctree)/drivers/misc/mediatek/btif
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/common
+ ccflags-y += -I$(CONN_INFRA_SRC)/include
+@@ -84,7 +84,11 @@
+ # Objects List
+ # ---------------------------------------------------
+ MODULE_NAME := bt_drv
++ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
++obj-y += $(MODULE_NAME).o
++else
+ obj-m += $(MODULE_NAME).o
++endif
+ 
+ #PLAT_DIR  := plat/$(MTK_PLATFORM)
+ 
+--- a/drivers/misc/mediatek/connectivity/conninfra/drv_init/bluetooth_drv_init.c
++++ b/drivers/misc/mediatek/connectivity/conninfra/drv_init/bluetooth_drv_init.c
+@@ -7,7 +7,7 @@
+ #include "bluetooth_drv_init.h"
+ 
+ #ifdef CONFIG_MTK_COMBO_BT
+-int __attribute__((weak)) mtk_wcn_stpbt_drv_init()
++int __attribute__((weak)) mtk_wcn_stpbt_drv_init(void)
+ {
+ 	pr_info("Not implement mtk_wcn_stpbt_drv_init\n");
+ 	return 0;
+--- a/drivers/misc/mediatek/connectivity/conninfra/drv_init/fm_drv_init.c
++++ b/drivers/misc/mediatek/connectivity/conninfra/drv_init/fm_drv_init.c
+@@ -8,7 +8,7 @@
+ #include "fm_drv_init.h"
+ 
+ #ifdef CONFIG_MTK_FMRADIO
+-int __attribute__((weak)) mtk_wcn_fm_init()
++int __attribute__((weak)) mtk_wcn_fm_init(void)
+ {
+ 	pr_err("no impl. mtk_wcn_fm_init\n");
+ 	return 0;
+--- a/drivers/misc/mediatek/connectivity/conninfra/drv_init/gps_drv_init.c
++++ b/drivers/misc/mediatek/connectivity/conninfra/drv_init/gps_drv_init.c
+@@ -8,7 +8,7 @@
+ #include "gps_drv_init.h"
+ 
+ #ifdef CONFIG_MTK_GPS_SUPPORT
+-int __attribute__((weak)) mtk_wcn_gpsdl_drv_init()
++int __attribute__((weak)) mtk_wcn_gpsdl_drv_init(void)
+ {
+ 	pr_info("No impl. %s\n", __func__);
+ 	return 0;
+--- a/drivers/misc/mediatek/connectivity/conninfra/drv_init/include/gps_drv_init.h
++++ b/drivers/misc/mediatek/connectivity/conninfra/drv_init/include/gps_drv_init.h
+@@ -7,4 +7,5 @@
+ #define _GPS_DRIVER_INIT_H_
+ extern int do_gps_drv_init(int chip_id);
+ extern int mtk_wcn_stpgps_drv_init(void);
++extern int mtk_wcn_gpsdl_drv_init(void);
+ #endif
+--- a/drivers/misc/mediatek/connectivity/conninfra/drv_init/wlan_drv_init.c
++++ b/drivers/misc/mediatek/connectivity/conninfra/drv_init/wlan_drv_init.c
+@@ -7,13 +7,13 @@
+ 
+ #include "wlan_drv_init.h"
+ 
+-int __attribute__((weak)) mtk_wcn_wlan_gen4_init()
++int __attribute__((weak)) mtk_wcn_wlan_gen4_init(void)
+ {
+ 	pr_info("no impl. mtk_wcn_wlan_gen4_init\n");
+ 	return 0;
+ }
+ 
+-int __attribute__((weak)) mtk_wcn_wmt_wifi_init()
++int __attribute__((weak)) mtk_wcn_wmt_wifi_init(void)
+ {
+ 	pr_info("no impl. mtk_wcn_wmt_wifi_init");
+ 	return 0;
+--- a/drivers/misc/mediatek/connectivity/conninfra/Makefile
++++ b/drivers/misc/mediatek/connectivity/conninfra/Makefile
+@@ -65,7 +65,6 @@
+ ###############################################################################
+ 
+ 
+-ccflags-y += -Werror
+ ccflags-y += -Wno-error=format
+ ccflags-y += -Wno-error=format-extra-args
+ 
+@@ -169,7 +168,7 @@
+ ###############################################################################
+ # test
+ ###############################################################################
+-ifneq ($(TARGET_BUILD_VARIANT), user)
++ifeq ($(TARGET_BUILD_VARIANT), dbg)
+ ccflags-y += -D CFG_CONNINFRA_UT_SUPPORT
+ 
+ ccflags-y += -I$(src)/test/include
+--- a/drivers/misc/mediatek/connectivity/conninfra/platform/mt6893/mt6893_consys_reg.c
++++ b/drivers/misc/mediatek/connectivity/conninfra/platform/mt6893/mt6893_consys_reg.c
+@@ -71,7 +71,7 @@
+ 	return &g_dev_consys_reg_ops;
+ }
+ 
+-struct consys_base_addr* get_conn_reg_base_addr()
++struct consys_base_addr* get_conn_reg_base_addr(void)
+ {
+ 	return &conn_reg;
+ }
+--- a/drivers/misc/mediatek/connectivity/conninfra/platform/mt6893/mt6893_emi.c
++++ b/drivers/misc/mediatek/connectivity/conninfra/platform/mt6893/mt6893_emi.c
+@@ -88,6 +88,7 @@
+ 
+ int consys_emi_mpu_set_region_protection(void)
+ {
++#if IS_ENABLED(CONFIG_MEDIATEK_EMI) || IS_ENABLED(CONFIG_MTK_EMI)
+ 	struct emimpu_region_t region;
+ 	unsigned long long start = gConEmiPhyBase;
+ 	unsigned long long end = gConEmiPhyBase + gConEmiSize - 1;
+@@ -102,6 +103,7 @@
+ 	mtk_emimpu_free_region(&region);
+ 
+ 	pr_info("setting MPU for EMI share memory\n");
++#endif
+ 	return 0;
+ }
+ 
+--- a/drivers/misc/mediatek/connectivity/conninfra/src/conninfra_dev.c
++++ b/drivers/misc/mediatek/connectivity/conninfra/src/conninfra_dev.c
+@@ -467,7 +467,7 @@
+ 		event = pmic_work->event;
+ 		conninfra_core_pmic_event_cb(id, event);
+ 	} else
+-		pr_err("[%s] pmic_work is null (id, event)=(%d, %d)", __func__, id, event);
++		pr_err("[%s] pmic_work is null\n", __func__);
+ 
+ }
+ 
+@@ -478,7 +478,7 @@
+ 
+ 
+ /************************************************************************/
+-static int conninfra_dev_do_drv_init()
++static int conninfra_dev_do_drv_init(void)
+ {
+ 	static int init_done = 0;
+ 	int iret = 0;
+--- a/drivers/misc/mediatek/connectivity/fmradio/Makefile
++++ b/drivers/misc/mediatek/connectivity/fmradio/Makefile
+@@ -56,7 +56,11 @@
+ ifneq ($(CONFIG_MTK_FMRADIO),)
+ 
+ MODULE_NAME := fmradio_drv
++ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
++obj-y += $(MODULE_NAME).o
++else
+ obj-m += $(MODULE_NAME).o
++endif
+ 
+ ifeq ($(CFG_FM_CHIP),)
+     FM_CHIP := mt6631_6635
+@@ -142,14 +146,14 @@
+                 core/fm_reg_utils.o
+ 
+ ifeq ($(CFG_BUILD_CONNAC2), true)
+-    CONNINFRA_SRC_FOLDER := $(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra
++    CONNINFRA_SRC_FOLDER := $(srctree)/drivers/misc/mediatek/connectivity/conninfra
+ 
+     ccflags-y += -I$(CONNINFRA_SRC_FOLDER)/include
+     ccflags-y += -DCFG_FM_CONNAC2=1
+     $(FM_CHIP)-objs += chips/mt6635/pub/mt6635_2_fm_lib.o
+     $(FM_CHIP)-objs += plat/conn_infra.o
+ else
+-    WMT_SRC_FOLDER := $(TOP)/vendor/mediatek/kernel_modules/connectivity/common
++    WMT_SRC_FOLDER := $(srctree)/drivers/misc/mediatek/connectivity/common
+     WMT_INCLUDE_PATH := common_main
+ 
+     ccflags-y += -I$(WMT_SRC_FOLDER)/$(WMT_INCLUDE_PATH)/include \
+--- a/drivers/misc/mediatek/connectivity/gps/Makefile
++++ b/drivers/misc/mediatek/connectivity/gps/Makefile
+@@ -15,17 +15,17 @@
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ ifeq ($(CONFIG_MTK_GPS_SUPPORT), y)
+ 
+-ifeq ($(AUTOCONF_H),)
+-    $(error AUTOCONF_H is not defined)
++ifneq ($(KERNEL_OUT),)
++    ccflags-y += -imacros $(KERNEL_OUT)/include/generated/autoconf.h
+ endif
+-
+-ccflags-y += -imacros $(AUTOCONF_H)
+ ifndef TOP
+     TOP := $(srctree)/..
+ endif
++ifneq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
+ ifeq ($(TARGET_BUILD_VARIANT),$(filter $(TARGET_BUILD_VARIANT),userdebug user))
+     ldflags-y += -s
+ endif
++endif
+ 
+ # Force build fail on modpost warning
+ KBUILD_MODPOST_FAIL_ON_WARNINGS := y
+@@ -63,13 +63,17 @@
+ ###############################################################################
+ 
+ MODULE_NAME := gps_drv
++ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
++obj-y += $(MODULE_NAME).o
++else
+ obj-m += $(MODULE_NAME).o
++endif
+ 
+ GPS_DRV_CONTROL_LNA := n
+ SELECT_GPS_DL_DRV := n
+ GPS_DL_HAS_MOCK := n
+ GPS_DL_HAS_CONNINFRA_DRV := n
+-GPS_SRC_FOLDER := $(TOP)/vendor/mediatek/kernel_modules/connectivity/gps
++GPS_SRC_FOLDER := $(srctree)/drivers/misc/mediatek/connectivity/gps
+ 
+ ifeq ($(CONFIG_ARCH_MTK_PROJECT),"k6833v1_64_swrgo")
+ ccflags-y += -DCONFIG_GPSL5_SUPPORT
+@@ -110,7 +114,7 @@
+ 
+ ifeq ($(SELECT_GPS_DL_DRV),y) # New GPS driver with L1+L5 support
+ ifeq ($(GPS_DL_HAS_CONNINFRA_DRV),y)
+-CONNINFRA_SRC_FOLDER := $(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra
++CONNINFRA_SRC_FOLDER := $(srctree)/drivers/misc/mediatek/connectivity/conninfra
+ ccflags-y += -I$(CONNINFRA_SRC_FOLDER)/include
+ ccflags-y += -DGPS_DL_HAS_CONNINFRA_DRV=1
+ endif
+@@ -169,7 +173,7 @@
+ endif
+ 
+ else #Legacy drivers
+-WMT_SRC_FOLDER := $(TOP)/vendor/mediatek/kernel_modules/connectivity/common
++WMT_SRC_FOLDER := $(srctree)/drivers/misc/mediatek/connectivity/common
+ 
+ ifeq ($(CONFIG_MTK_COMBO_CHIP),)
+     $(error CONFIG_MTK_COMBO_CHIP not defined)
+--- a/drivers/misc/mediatek/connectivity/Kconfig
++++ b/drivers/misc/mediatek/connectivity/Kconfig
+@@ -440,3 +440,10 @@
+ 	     (by EMI or other specific path)
+ 	  2. The scope may include (but not limited) Wi-Fi firmware log,
+ 	     BT firmware log, GPS firmware log etc.
++
++config WLAN_DRV_BUILD_IN
++	bool "Build Wlan module in kernel"
++	help
++	  This will build the wlan driver and the corresponding components
++	  into the kernel.
++	  If unsure say n
+--- a/drivers/misc/mediatek/connectivity/Makefile
++++ b/drivers/misc/mediatek/connectivity/Makefile
+@@ -19,13 +19,16 @@
+     subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include
+     subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/clkbuf_v1
+     subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/clkbuf_v1/$(MTK_PLATFORM)
+-    subdir-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include
+-    subdir-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/include/mt-plat
++    subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include
++    subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
+ ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6359),y)
+-    subdir-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6359
++    subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6359
++endif
++ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6359P),y)
++    subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6359p
+ endif
+ ifeq ($(CONFIG_MTK_PMIC_NEW_ARCH),y)
+-    subdir-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/pmic/include
++    subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include
+ endif
+     subdir-ccflags-y += -I$(srctree)/drivers/mmc/core
+     subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci/$(MTK_PLATFORM)
+@@ -44,50 +47,28 @@
+     # export CONFIG_WLAN_DRV_BUILD_IN=y
+ 
+     ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
++        KBUILD_SUBDIR_CCFLAGS := $(filter-out -Werror,$(KBUILD_SUBDIR_CCFLAGS))
++        ifeq ($(strip $(TARGET_BUILD_VARIANT)),)
++            export TARGET_BUILD_VARIANT := user
++        endif
++        export CONFIG_WLAN_DRV_BUILD_IN
+         $(info $$CONFIG_MTK_COMBO_CHIP is [${CONFIG_MTK_COMBO_CHIP}])
+         MTK_PLATFORM_ID := $(patsubst CONSYS_%,%,$(subst ",,$(CONFIG_MTK_COMBO_CHIP)))
+         $(info MTK_PLATFORM_ID is [${MTK_PLATFORM_ID}])
+ 
+         ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6885" "CONSYS_6893"))
+             export MTK_COMBO_CHIP=CONNAC2X2_SOC3_0
+-            PATH_TO_WMT_DRV      = vendor/mediatek/kernel_modules/connectivity/conninfra
++            PATH_TO_WMT_DRV      = conninfra
+         else ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6779" "CONSYS_6873" "CONSYS_6853"))
+             export MTK_COMBO_CHIP=CONNAC2X2
+-            PATH_TO_WMT_DRV      = vendor/mediatek/kernel_modules/connectivity/common
++            PATH_TO_WMT_DRV      = common
+         else
+             export MTK_COMBO_CHIP=CONNAC
+-            PATH_TO_WMT_DRV      = vendor/mediatek/kernel_modules/connectivity/common
++            PATH_TO_WMT_DRV      = common
+         endif
+ 
+-        PATH_TO_WLAN_CHR_DRV = vendor/mediatek/kernel_modules/connectivity/wlan/adaptor
+-        PATH_TO_WLAN_DRV     = vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m
+-
+-        ABS_PATH_TO_WMT_DRV      = $(srctree)/../$(PATH_TO_WMT_DRV)
+-        ABS_PATH_TO_WLAN_CHR_DRV = $(srctree)/../$(PATH_TO_WLAN_CHR_DRV)
+-        ABS_PATH_TO_WLAN_DRV     = $(srctree)/../$(PATH_TO_WLAN_DRV)
+-
+-        # check wlan driver folder
+-        ifeq (,$(wildcard $(ABS_PATH_TO_WMT_DRV)))
+-            $(error $(ABS_PATH_TO_WMT_DRV) is not existed)
+-        endif
+-        ifeq (,$(wildcard $(ABS_PATH_TO_WLAN_CHR_DRV)))
+-            $(error $(ABS_PATH_TO_WLAN_CHR_DRV) is not existed)
+-        endif
+-        ifeq (,$(wildcard $(ABS_PATH_TO_WLAN_DRV)))
+-            $(error $(ABS_PATH_TO_WLAN_DRV) is not existed)
+-        endif
+-
+-        $(warning symbolic link to $(PATH_TO_WMT_DRV))
+-        $(warning symbolic link to $(PATH_TO_WLAN_CHR_DRV))
+-        $(warning symbolic link to $(PATH_TO_WLAN_DRV))
+-
+-        $(shell unlink $(srctree)/$(src)/wmt_drv)
+-        $(shell unlink $(srctree)/$(src)/wmt_chrdev_wifi)
+-        $(shell unlink $(srctree)/$(src)/wlan_drv_gen4m)
+-
+-        $(shell ln -s $(ABS_PATH_TO_WMT_DRV)      $(srctree)/$(src)/wmt_drv)
+-        $(shell ln -s $(ABS_PATH_TO_WLAN_CHR_DRV) $(srctree)/$(src)/wmt_chrdev_wifi)
+-        $(shell ln -s $(ABS_PATH_TO_WLAN_DRV)     $(srctree)/$(src)/wlan_drv_gen4m)
++        PATH_TO_WLAN_CHR_DRV = wlan/adaptor
++        PATH_TO_WLAN_DRV     = wlan/core/gen4m
+ 
+         # for gen4m options
+         export CONFIG_MTK_COMBO_WIFI_HIF=axi
+@@ -113,60 +94,43 @@
+         # Do build-in for xxx.c checking
+         subdir-ccflags-y += -D MTK_WCN_REMOVE_KERNEL_MODULE
+         subdir-ccflags-y += -D MTK_WCN_BUILT_IN_DRIVER
+-        obj-y += wmt_drv/
+-        obj-y += wmt_chrdev_wifi/
+-        obj-y += wlan_drv_gen4m/
++        obj-y += $(PATH_TO_WMT_DRV)/
++        obj-y += $(PATH_TO_WLAN_CHR_DRV)/
++        obj-y += $(PATH_TO_WLAN_DRV)/
+ 
+         # For BT built-in mode start @{
+-        # ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6885"))
+-        #     PATH_TO_BT_DRV       = vendor/mediatek/kernel_modules/connectivity/bt/mt66xx/connac2
+-        #     export _MTK_BT_CHIP=MTK_CONSYS_MT6885
+-        # else ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6893"))
+-        #     PATH_TO_BT_DRV       = vendor/mediatek/kernel_modules/connectivity/bt/mt66xx/connac2
+-        #     export _MTK_BT_CHIP=MTK_CONSYS_MT6893
+-        # else
+-        #     PATH_TO_BT_DRV       = vendor/mediatek/kernel_modules/connectivity/bt/mt66xx/legacy
+-        # endif
+-        # ABS_PATH_TO_BT_DRV       = $(srctree)/../$(PATH_TO_BT_DRV)
+-        # $(shell unlink $(srctree)/$(src)/bt)
+-        # $(shell ln -s $(ABS_PATH_TO_BT_DRV)      $(srctree)/$(src)/bt)
+-        # obj-y += bt/
++        ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6885"))
++            PATH_TO_BT_DRV       = bt/mt66xx/connac2
++            export _MTK_BT_CHIP=MTK_CONSYS_MT6885
++        else ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6893"))
++            PATH_TO_BT_DRV       = bt/mt66xx/connac2
++            export _MTK_BT_CHIP=MTK_CONSYS_MT6893
++        else
++            PATH_TO_BT_DRV       = bt/mt66xx/legacy
++        endif
++        obj-y += $(PATH_TO_BT_DRV)/
+         # @} For BT built-in mode end
+ 
+-
+         # For FM built-in mode start @{
+-        # for fmradio options
+-        # ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6885" "CONSYS_6893"))
+-        #     export CFG_BUILD_CONNAC2=true
+-        # else
+-        #     export CFG_BUILD_CONNAC2=false
+-        # endif
+-        # FM_6631_CHIPS := 6758 6759 6771 6775 6765 6761 3967 6797 6768 6785 8168
+-        # FM_6635_CHIPS := 6779 6885 6873 6893
+-        # ifneq ($(filter $(FM_6631_CHIPS), $(MTK_PLATFORM_ID)),)
+-        #     FM_CHIP := mt6631
+-        # else ifneq ($(filter $(FM_6635_CHIPS), $(MTK_PLATFORM_ID)),)
+-        #     FM_CHIP := mt6635
+-        # endif
+-        # export CFG_FM_CHIP_ID=$(MTK_PLATFORM_ID)
+-        # export CFG_FM_CHIP=$(FM_CHIP)
+-        # PATH_TO_FMRADIO_DRV       = vendor/mediatek/kernel_modules/connectivity/fmradio
+-        # ABS_PATH_TO_FMRADIO_DRV  = $(srctree)/../$(PATH_TO_FMRADIO_DRV)
+-        # $(shell unlink $(srctree)/$(src)/fmradio)
+-        # $(shell ln -s $(ABS_PATH_TO_FMRADIO_DRV)      $(srctree)/$(src)/fmradio)
+-        # obj-y += fmradio/
++        ifneq (,$(filter $(CONFIG_MTK_COMBO_CHIP), "CONSYS_6885" "CONSYS_6893"))
++            export CFG_BUILD_CONNAC2=true
++        else
++            export CFG_BUILD_CONNAC2=false
++        endif
++        FM_6631_CHIPS := 6758 6759 6771 6775 6765 6761 3967 6797 6768 6785 8168
++        FM_6635_CHIPS := 6779 6885 6873 6893
++        ifneq ($(filter $(FM_6631_CHIPS), $(MTK_PLATFORM_ID)),)
++            FM_CHIP := mt6631
++        else ifneq ($(filter $(FM_6635_CHIPS), $(MTK_PLATFORM_ID)),)
++            FM_CHIP := mt6635
++        endif
++        export CFG_FM_CHIP_ID=$(MTK_PLATFORM_ID)
++        export CFG_FM_CHIP=$(FM_CHIP)
++        obj-y += fmradio/
+         # @} For FM built-in mode end
+ 
+         # For GPS built-in mode start @{
+-        # PATH_TO_GPS_DRV      = vendor/mediatek/kernel_modules/connectivity/gps
+-        # ABS_PATH_TO_GPS_DRV      = $(srctree)/../$(PATH_TO_GPS_DRV)
+-        # ifeq (,$(wildcard $(ABS_PATH_TO_GPS_DRV)))
+-        #     $(error $(ABS_PATH_TO_GPS_DRV) is not existed)
+-        # endif
+-        # $(warning symbolic link to $(PATH_TO_GPS_DRV))
+-        # $(shell unlink $(srctree)/$(src)/gps_drv)
+-        # $(shell ln -s $(ABS_PATH_TO_GPS_DRV)      $(srctree)/$(src)/gps_drv)
+-        # obj-y += gps_drv/
++        obj-y += gps/
+         # @} For GPS built-in mode end
+ 
+     endif
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/Makefile
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/Makefile
+@@ -14,20 +14,20 @@
+ 
+ ccflags-y += \
+     -I$(srctree)/drivers/misc/mediatek/include/mt-plat \
+-    -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/include \
+-    -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/linux/include
++    -I$(srctree)/drivers/misc/mediatek/connectivity/common/common_main/include \
++    -I$(srctree)/drivers/misc/mediatek/connectivity/common/common_main/linux/include
+ 
+ ifeq ($(ADAPTOR_OPTS),CONNAC2X2_SOC3_0)
+-ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/include
+-ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility
+-ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility/include
+-ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility/connsyslog
+-ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility/coredump
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/include
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility/include
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility/connsyslog
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility/coredump
+ endif
+ 
+ ifneq ($(CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH),)
+ ccflags-y += -DCONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH
+-ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/debug_utility
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/common/debug_utility
+ endif
+ 
+ ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/wifi_pwr_on.c
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/wifi_pwr_on.c
+@@ -73,7 +73,9 @@
+ 
+ wait_queue_head_t g_waitq_onoff;
+ unsigned long g_ulOnoffFlag;
++#ifndef MTK_WCN_BUILT_IN_DRIVER
+ struct completion g_RstOffComp;
++#endif
+ bool g_fgIsWiFiOn;
+ struct task_struct *wland_thread;
+ 
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/chips/common/fw_dl.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/chips/common/fw_dl.c
+@@ -444,26 +444,31 @@
+ 	uint8_t __iomem *pucEmiBaseAddr = NULL;
+ 	uint32_t u4Offset = u4DestAddr & WIFI_EMI_ADDR_MASK;
+ 
+-	if (!gConEmiPhyBase) {
++	if (!gConEmiPhyBaseFinal) {
+ #if (CFG_SUPPORT_CONNINFRA == 1)
+-		conninfra_get_phy_addr(
+-			(unsigned int *)&gConEmiPhyBase,
+-			(unsigned int *)&gConEmiSize);
++		unsigned int u4EmiPhyBase = 0;
++		unsigned int u4EmiSize = 0;
++
++		conninfra_get_phy_addr(&u4EmiPhyBase, &u4EmiSize);
++		if (u4EmiPhyBase)
++			gConEmiPhyBaseFinal = u4EmiPhyBase;
++		if (u4EmiSize)
++			gConEmiSizeFinal = u4EmiSize;
+ #endif
+ 
+-		if (!gConEmiPhyBase) {
++		if (!gConEmiPhyBaseFinal) {
+ 			DBGLOG(INIT, ERROR,
+-			       "Consys emi memory address gConEmiPhyBase invalid\n");
++			       "Consys emi memory address gConEmiPhyBaseFinal invalid\n");
+ 			return WLAN_STATUS_FAILURE;
+ 		}
+ 	}
+ 
+-	request_mem_region(gConEmiPhyBase, gConEmiSize, "WIFI-EMI");
+-	kalSetEmiMpuProtection(gConEmiPhyBase, false);
+-	pucEmiBaseAddr = ioremap_nocache(gConEmiPhyBase, gConEmiSize);
++	request_mem_region(gConEmiPhyBaseFinal, gConEmiSizeFinal, "WIFI-EMI");
++	kalSetEmiMpuProtection(gConEmiPhyBaseFinal, false);
++	pucEmiBaseAddr = ioremap_nocache(gConEmiPhyBaseFinal, gConEmiSizeFinal);
+ 	DBGLOG_LIMITED(INIT, INFO,
+ 	       "EmiPhyBase:0x%llx offset:0x%x, ioremap region 0x%lX @ 0x%lX\n",
+-	       (uint64_t)gConEmiPhyBase, u4Offset, gConEmiSize, pucEmiBaseAddr);
++	       (uint64_t)gConEmiPhyBaseFinal, u4Offset, gConEmiSizeFinal, pucEmiBaseAddr);
+ 	if (!pucEmiBaseAddr) {
+ 		DBGLOG(INIT, ERROR, "ioremap failed\n");
+ 		return WLAN_STATUS_FAILURE;
+@@ -471,9 +476,9 @@
+ 
+ 	kalMemCopy((pucEmiBaseAddr + u4Offset), pucStartPtr, u4Len);
+ 
+-	kalSetEmiMpuProtection(gConEmiPhyBase, true);
++	kalSetEmiMpuProtection(gConEmiPhyBaseFinal, true);
+ 	iounmap(pucEmiBaseAddr);
+-	release_mem_region(gConEmiPhyBase, gConEmiSize);
++	release_mem_region(gConEmiPhyBaseFinal, gConEmiSizeFinal);
+ #endif /* CFG_MTK_ANDROID_EMI */
+ 	return WLAN_STATUS_SUCCESS;
+ }
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/chips/soc3_0/soc3_0.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/chips/soc3_0/soc3_0.c
+@@ -146,8 +146,6 @@
+ ********************************************************************************
+ */
+ #if CFG_MTK_ANDROID_EMI
+-	phys_addr_t gConEmiPhyBase;
+-	unsigned long long gConEmiSize;
+ 
+ #if (CFG_SUPPORT_PRE_ON_PHY_ACTION == 1)
+ u_int8_t *gEmiCalResult;
+@@ -2641,7 +2639,7 @@
+ 
+ void wlanCoAntWiFi(void)
+ {
+-	u_int32 u4GPIO10 = 0x0;
++	u_int32_t u4GPIO10 = 0x0;
+ 
+ 	wf_ioremap_read(0x100053a0, &u4GPIO10);
+ 	u4GPIO10 |= 0x20000;
+@@ -2651,7 +2649,7 @@
+ 
+ void wlanCoAntMD(void)
+ {
+-	u_int32 u4GPIO10 = 0x0;
++	u_int32_t u4GPIO10 = 0x0;
+ 
+ 	wf_ioremap_read(0x100053a0, &u4GPIO10);
+ 	u4GPIO10 |= 0x10000;
+@@ -3959,22 +3957,29 @@
+ #if CFG_MTK_ANDROID_EMI
+ 	uint8_t __iomem *pucEmiBaseAddr = NULL;
+ 
+-	conninfra_get_phy_addr(
+-		(unsigned int *)&gConEmiPhyBase,
+-		(unsigned int *)&gConEmiSize);
++	if (!gConEmiPhyBaseFinal) {
++		unsigned int u4EmiPhyBase = 0;
++		unsigned int u4EmiSize = 0;
++
++		conninfra_get_phy_addr(&u4EmiPhyBase, &u4EmiSize);
++		if (u4EmiPhyBase)
++			gConEmiPhyBaseFinal = u4EmiPhyBase;
++		if (u4EmiSize)
++			gConEmiSizeFinal = u4EmiSize;
++	}
+ 
+-	if (!gConEmiPhyBase) {
++	if (!gConEmiPhyBaseFinal) {
+ 		DBGLOG(INIT, ERROR,
+-		       "gConEmiPhyBase invalid\n");
++		       "gConEmiPhyBaseFinal invalid\n");
+ 		return u4Status;
+ 	}
+ 
+-	request_mem_region(gConEmiPhyBase, gConEmiSize, "WIFI-EMI");
+-	kalSetEmiMpuProtection(gConEmiPhyBase, false);
+-	pucEmiBaseAddr = ioremap_nocache(gConEmiPhyBase, gConEmiSize);
++	request_mem_region(gConEmiPhyBaseFinal, gConEmiSizeFinal, "WIFI-EMI");
++	kalSetEmiMpuProtection(gConEmiPhyBaseFinal, false);
++	pucEmiBaseAddr = ioremap_nocache(gConEmiPhyBaseFinal, gConEmiSizeFinal);
+ 	DBGLOG(INIT, INFO,
+-	       "backupEMI(%d),gConEmiPhyBase(0x%x),gConEmiSize(0x%X),pucEmiBaseAddr(0x%x)\n",
+-	       backupEMI, gConEmiPhyBase, gConEmiSize, pucEmiBaseAddr);
++	       "backupEMI(%d),gConEmiPhyBaseFinal(0x%llx),gConEmiSizeFinal(0x%llx),pucEmiBaseAddr(%p)\n",
++	       backupEMI, (uint64_t)gConEmiPhyBaseFinal, gConEmiSizeFinal, pucEmiBaseAddr);
+ 
+ 	do {
+ 		if (!pucEmiBaseAddr) {
+@@ -4034,9 +4039,9 @@
+ 		u4Status = WLAN_STATUS_SUCCESS;
+ 	} while (FALSE);
+ 
+-	kalSetEmiMpuProtection(gConEmiPhyBase, true);
++	kalSetEmiMpuProtection(gConEmiPhyBaseFinal, true);
+ 	iounmap(pucEmiBaseAddr);
+-	release_mem_region(gConEmiPhyBase, gConEmiSize);
++	release_mem_region(gConEmiPhyBaseFinal, gConEmiSizeFinal);
+ #endif /* CFG_MTK_ANDROID_EMI */
+ 	return u4Status;
+ }
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/include/chips/fw_dl.h
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/include/chips/fw_dl.h
+@@ -108,6 +108,8 @@
+ #define WIFI_EMI_ADDR_MASK     0xFFFFFF
+ extern phys_addr_t gConEmiPhyBase;
+ extern unsigned long long gConEmiSize;
++extern phys_addr_t gConEmiPhyBaseFinal;
++extern unsigned long long gConEmiSizeFinal;
+ #endif
+ 
+ /*
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
+@@ -69,7 +69,6 @@
+ ccflags-y += -DCFG_SUPPORT_AGPS_ASSIST=0
+ ccflags-y += -DCFG_SUPPORT_TSF_USING_BOOTTIME=1
+ ccflags-y += -DARP_MONITER_ENABLE=1
+-ccflags-y += -Werror
+ #ccflags-y:=$(filter-out -U$(WLAN_CHIP_ID),$(ccflags-y))
+ #ccflags-y += -DLINUX -D$(WLAN_CHIP_ID)
+ #workaround: also needed for none LINUX system
+@@ -209,26 +208,26 @@
+ ifeq ($(CONFIG_MTK_WIFI_CONNINFRA_SUPPORT), y)
+     ccflags-y += -DCFG_SUPPORT_CONNINFRA=1
+     ccflags-y += -DCFG_SUPPORT_PRE_ON_PHY_ACTION=1
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/include
++    ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/include
+     ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=1
+     ifneq ($(CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH),)
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/include
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/platform/include
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/base/include
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility/include
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility/connsyslog
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility/coredump
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/debug_utility/coredump/platform/include
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/wlan/adaptor
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/include
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/platform/include
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/base/include
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility/include
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility/connsyslog
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility/coredump
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/conninfra/debug_utility/coredump/platform/include
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/wlan/adaptor
+     endif
+ else
+     ccflags-y += -DCFG_SUPPORT_CONNINFRA=0
+     ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=0
+     ccflags-y += -DCFG_SUPPORT_PRE_ON_PHY_ACTION=0
+     ifeq ($(WMT_SUPPORT), y)
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/include
+-        ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/linux/include
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/common/common_main/include
++        ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/common/common_main/linux/include
+         ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
+             ccflags-y += -DWMT_IDC_SUPPORT=1
+         else
+@@ -417,20 +416,17 @@
+     ccflags-y += $(PLATFORM_FLAGS)
+ endif
+ 
+-ifeq ($(CONFIG_MTK_WIFI_ONLY),$(filter $(CONFIG_MTK_WIFI_ONLY),m y))
+-obj-$(CONFIG_MTK_WIFI_ONLY) += $(MODULE_NAME).o
+-else
+-obj-$(CONFIG_MTK_COMBO_WIFI) += $(MODULE_NAME).o
+-#obj-y += $(MODULE_NAME).o
+-endif
+-
+ ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
+ $(warning $(MODULE_NAME) build-in boot.img)
+ obj-y += $(MODULE_NAME).o
+ ccflags-y += -DCONFIG_WLAN_DRV_BUILD_IN=1
+ else
+ $(warning $(MODULE_NAME) is kernel module)
+-obj-m += $(MODULE_NAME).o
++ifeq ($(CONFIG_MTK_WIFI_ONLY),$(filter $(CONFIG_MTK_WIFI_ONLY),m y))
++obj-$(CONFIG_MTK_WIFI_ONLY) += $(MODULE_NAME).o
++else
++obj-$(CONFIG_MTK_COMBO_WIFI) += $(MODULE_NAME).o
++endif
+ ccflags-y += -DCONFIG_WLAN_DRV_BUILD_IN=0
+ endif
+ 
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/mgmt/mddp.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/mgmt/mddp.c
+@@ -120,7 +120,7 @@
+ 	UNKNOWN_BOOT
+ };
+ 
+-enum BOOTMODE g_boot_mode = NORMAL_BOOT;
++enum BOOTMODE g_wifi_boot_mode = NORMAL_BOOT;
+ u_int8_t g_fgMddpEnabled = TRUE;
+ 
+ struct mddpw_net_stat_ext_t stats;
+@@ -139,7 +139,7 @@
+ {
+ 	int32_t ret = 0;
+ 
+-	switch (g_boot_mode) {
++	switch (g_wifi_boot_mode) {
+ 	case RECOVERY_BOOT:
+ 		g_fgMddpEnabled = FALSE;
+ 		break;
+@@ -794,7 +794,7 @@
+ 		return;
+ 
+ 	DBGLOG(INIT, INFO, "bootmode: 0x%x\n", tag->bootmode);
+-	g_boot_mode = tag->bootmode;
++	g_wifi_boot_mode = tag->bootmode;
+ }
+ 
+ static void save_mddp_stats(void)
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
+@@ -196,6 +196,11 @@
+ EXPORT_SYMBOL(gConEmiSize);
+ #endif
+ 
++#if CFG_MTK_ANDROID_EMI
++phys_addr_t gConEmiPhyBaseFinal;
++unsigned long long gConEmiSizeFinal;
++#endif
++
+ int CFG80211_Suspend(struct wiphy *wiphy,
+ 		     struct cfg80211_wowlan *wow)
+ {
+@@ -3693,8 +3698,8 @@
+ 			prServiceTest->test_winfo->chip_id);
+ 
+ #if (CFG_MTK_ANDROID_EMI == 1)
+-	prServiceTest->test_winfo->emi_phy_base = gConEmiPhyBase;
+-	prServiceTest->test_winfo->emi_phy_size = gConEmiSize;
++	prServiceTest->test_winfo->emi_phy_base = gConEmiPhyBaseFinal;
++	prServiceTest->test_winfo->emi_phy_size = gConEmiSizeFinal;
+ #else
+ 	DBGLOG(RFTEST, WARN, "Platform doesn't support EMI address\n");
+ #endif
+@@ -5315,6 +5320,23 @@
+ 
+ 
+ 
++#if CFG_MTK_ANDROID_EMI
++	gConEmiPhyBaseFinal = gConEmiPhyBase;
++	gConEmiSizeFinal = gConEmiSize;
++#if (CFG_SUPPORT_CONNINFRA == 1)
++	{
++		unsigned int u4EmiPhyBase = 0;
++		unsigned int u4EmiSize = 0;
++
++		conninfra_get_phy_addr(&u4EmiPhyBase, &u4EmiSize);
++		if (u4EmiPhyBase)
++			gConEmiPhyBaseFinal = u4EmiPhyBase;
++		if (u4EmiSize)
++			gConEmiSizeFinal = u4EmiSize;
++	}
++#endif
++#endif
++
+ 	DBGLOG(INIT, INFO, "initWlan\n");
+ 
+ #ifdef CFG_DRIVER_INF_NAME_CHANGE
+@@ -5366,7 +5388,7 @@
+ 			      wlanRemove) == WLAN_STATUS_SUCCESS) ? 0 : -EIO);
+ #ifdef CONFIG_MTK_EMI
+ 	/* Set WIFI EMI protection to consys permitted on system boot up */
+-	kalSetEmiMpuProtection(gConEmiPhyBase, true);
++	kalSetEmiMpuProtection(gConEmiPhyBaseFinal, true);
+ #endif
+ #if CFG_MTK_ANDROID_WMT && (CFG_SUPPORT_CONNINFRA == 0)
+ 	mtk_wcn_wmt_mpu_lock_release();
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
+@@ -189,7 +189,7 @@
+ #define  KGIDT_VALUE(v) v
+ #endif
+ 
+-const struct firmware *fw_entry;
++static const struct firmware *wlan_gen4m_fw_entry;
+ 
+ /* Default */
+ static uint8_t *apucFwName[] = {
+@@ -274,7 +274,7 @@
+ 		 *               "/firmware/image"
+ 		 * Linux path: "/lib/firmware", "/lib/firmware/update"
+ 		 */
+-		ret = _kalRequestFirmware(&fw_entry, apucNameTable[ucNameIdx],
++		ret = _kalRequestFirmware(&wlan_gen4m_fw_entry, apucNameTable[ucNameIdx],
+ 				       prGlueInfo->prDev);
+ 
+ 		if (ret) {
+@@ -320,7 +320,7 @@
+ /*----------------------------------------------------------------------------*/
+ uint32_t kalFirmwareClose(IN struct GLUE_INFO *prGlueInfo)
+ {
+-	release_firmware(fw_entry);
++	release_firmware(wlan_gen4m_fw_entry);
+ 
+ 	return WLAN_STATUS_SUCCESS;
+ }
+@@ -345,12 +345,12 @@
+ 	ASSERT(pu4Size);
+ 	ASSERT(prBuf);
+ 
+-	if ((fw_entry == NULL) || (fw_entry->size == 0)
+-	    || (fw_entry->data == NULL)) {
++	if ((wlan_gen4m_fw_entry == NULL) || (wlan_gen4m_fw_entry->size == 0)
++	    || (wlan_gen4m_fw_entry->data == NULL)) {
+ 		goto error_read;
+ 	} else {
+-		memcpy(prBuf, fw_entry->data, fw_entry->size);
+-		*pu4Size = fw_entry->size;
++		memcpy(prBuf, wlan_gen4m_fw_entry->data, wlan_gen4m_fw_entry->size);
++		*pu4Size = wlan_gen4m_fw_entry->size;
+ 	}
+ 
+ 	return WLAN_STATUS_SUCCESS;
+@@ -378,7 +378,7 @@
+ 	ASSERT(prGlueInfo);
+ 	ASSERT(pu4Size);
+ 
+-	*pu4Size = fw_entry->size;
++	*pu4Size = wlan_gen4m_fw_entry->size;
+ 
+ 	return WLAN_STATUS_SUCCESS;
+ }
+@@ -8800,16 +8800,21 @@
+ 				& WIFI_EMI_ADDR_MASK;
+ 	uint32_t suspendFlag = 0;
+ 
+-	if (!gConEmiPhyBase) {
++	if (!gConEmiPhyBaseFinal) {
+ #if (CFG_SUPPORT_CONNINFRA == 1)
+-		conninfra_get_phy_addr(
+-			(unsigned int *)&gConEmiPhyBase,
+-			(unsigned int *)&gConEmiSize);
++		unsigned int u4EmiPhyBase = 0;
++		unsigned int u4EmiSize = 0;
++
++		conninfra_get_phy_addr(&u4EmiPhyBase, &u4EmiSize);
++		if (u4EmiPhyBase)
++			gConEmiPhyBaseFinal = u4EmiPhyBase;
++		if (u4EmiSize)
++			gConEmiSizeFinal = u4EmiSize;
+ #endif
+ 
+-		if (!gConEmiPhyBase) {
++		if (!gConEmiPhyBaseFinal) {
+ 			DBGLOG(INIT, ERROR,
+-				"[EMI_Suspend] gConEmiPhyBase invalid\n");
++				"[EMI_Suspend] gConEmiPhyBaseFinal invalid\n");
+ 			return WLAN_STATUS_FAILURE;
+ 		}
+ 	}
+@@ -8817,9 +8822,9 @@
+ 
+ 	DBGLOG(INIT, TRACE,
+ 		"[EMI_Suspend] EmiPhyBase:0x%llx offset:0x%x set 0x%x",
+-		(uint64_t)gConEmiPhyBase, u4Offset, suspendFlag);
++		(uint64_t)gConEmiPhyBaseFinal, u4Offset, suspendFlag);
+ 
+-	wf_ioremap_write((gConEmiPhyBase + u4Offset), suspendFlag);
++	wf_ioremap_write((gConEmiPhyBaseFinal + u4Offset), suspendFlag);
+ 
+ #endif /* CFG_MTK_ANDROID_EMI */
+ 	return WLAN_STATUS_SUCCESS;
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_qa_agent.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_qa_agent.c
+@@ -8292,11 +8292,11 @@
+ 	prICapInfo->u4PhyIdx = 0;
+ #if (CFG_MTK_ANDROID_EMI == 1)
+ 	prICapInfo->u4EmiStartAddress =
+-		(uint32_t) (gConEmiPhyBase & 0xFFFFFFFF);
++		(uint32_t) (gConEmiPhyBaseFinal & 0xFFFFFFFF);
+ 	prICapInfo->u4EmiEndAddress =
+-		(uint32_t) ((gConEmiPhyBase + gConEmiSize) & 0xFFFFFFFF);
++		(uint32_t) ((gConEmiPhyBaseFinal + gConEmiSizeFinal) & 0xFFFFFFFF);
+ 	prICapInfo->u4EmiMsbAddress =
+-		(uint32_t) ((((uint64_t) gConEmiPhyBase) >> 32) & 0xFFFFFFFF);
++		(uint32_t) ((((uint64_t) gConEmiPhyBaseFinal) >> 32) & 0xFFFFFFFF);
+ 
+ 	DBGLOG(RFTEST, INFO,
+ 		"startAddr = 0x%08x, endAddress = 0x%08x, MsbAddr = 0x%08x\n",
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/hif/axi/axi.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/hif/axi/axi.c
+@@ -350,7 +350,7 @@
+ static int hifAxiSetMpuProtect(bool enable)
+ {
+ #if CFG_MTK_ANDROID_EMI
+-	kalSetEmiMpuProtection(gConEmiPhyBase, enable);
++	kalSetEmiMpuProtection(gConEmiPhyBaseFinal, enable);
+ #endif
+ 	return 0;
+ }
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_qa_agent.h
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_qa_agent.h
+@@ -70,6 +70,8 @@
+ #if CFG_MTK_ANDROID_EMI
+ extern phys_addr_t gConEmiPhyBase;
+ extern unsigned long long gConEmiSize;
++extern phys_addr_t gConEmiPhyBaseFinal;
++extern unsigned long long gConEmiSizeFinal;
+ #endif
+ 
+ /*******************************************************************************
