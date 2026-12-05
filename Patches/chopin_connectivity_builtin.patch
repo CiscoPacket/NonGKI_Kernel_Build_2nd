@@ -684,7 +684,7 @@
  /*
 --- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
 +++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
-@@ -69,7 +69,6 @@
+@@ -69,7 +69,6 @@ ccflags-y += -DWLAN_INCLUDE_PROC
  ccflags-y += -DCFG_SUPPORT_AGPS_ASSIST=0
  ccflags-y += -DCFG_SUPPORT_TSF_USING_BOOTTIME=1
  ccflags-y += -DARP_MONITER_ENABLE=1
@@ -692,7 +692,7 @@
  #ccflags-y:=$(filter-out -U$(WLAN_CHIP_ID),$(ccflags-y))
  #ccflags-y += -DLINUX -D$(WLAN_CHIP_ID)
  #workaround: also needed for none LINUX system
-@@ -209,26 +208,26 @@
+@@ -209,26 +208,26 @@ endif
  ifeq ($(CONFIG_MTK_WIFI_CONNINFRA_SUPPORT), y)
      ccflags-y += -DCFG_SUPPORT_CONNINFRA=1
      ccflags-y += -DCFG_SUPPORT_PRE_ON_PHY_ACTION=1
@@ -731,7 +731,20 @@
          ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
              ccflags-y += -DWMT_IDC_SUPPORT=1
          else
-@@ -417,20 +416,17 @@
+@@ -363,8 +362,12 @@ else
+ endif
+ 
+ ifeq ($(MODULE_NAME),)
++ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
++	MODULE_NAME := wlan_drv_gen4m
++else
+ 	MODULE_NAME := wlan_$(shell echo $(strip $(WLAN_CHIP_ID)) | tr A-Z a-z)_$(CONFIG_MTK_COMBO_WIFI_HIF)
+ endif
++endif
+ 
+ ccflags-y += -DDBG=0
+ ccflags-y += -I$(src)/os -I$(src)/os/$(os)/include
+@@ -417,20 +420,17 @@ ifneq ($(PLATFORM_FLAGS), )
      ccflags-y += $(PLATFORM_FLAGS)
  endif
  
@@ -788,7 +801,15 @@
  static void save_mddp_stats(void)
 --- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
 +++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
-@@ -196,6 +196,11 @@
+@@ -130,6 +130,7 @@ MODULE_SUPPORTED_DEVICE(NIC_NAME);
+ 
+ /* MODULE_LICENSE("MTK Propietary"); */
+ MODULE_LICENSE("Dual BSD/GPL");
++MODULE_VERSION("1.0");
+ 
+ #ifdef CFG_DRIVER_INF_NAME_CHANGE
+ char *gprifnamesta = "";
+@@ -196,6 +197,11 @@ unsigned long long gConEmiSize;
  EXPORT_SYMBOL(gConEmiSize);
  #endif
  
@@ -800,7 +821,7 @@
  int CFG80211_Suspend(struct wiphy *wiphy,
  		     struct cfg80211_wowlan *wow)
  {
-@@ -3693,8 +3698,8 @@
+@@ -3693,8 +3699,8 @@ uint32_t wlanServiceInit(struct GLUE_INFO *prGlueInfo)
  			prServiceTest->test_winfo->chip_id);
  
  #if (CFG_MTK_ANDROID_EMI == 1)
@@ -811,7 +832,7 @@
  #else
  	DBGLOG(RFTEST, WARN, "Platform doesn't support EMI address\n");
  #endif
-@@ -5315,6 +5320,23 @@
+@@ -5315,6 +5321,23 @@ static int initWlan(void)
  
  
  
@@ -835,7 +856,7 @@
  	DBGLOG(INIT, INFO, "initWlan\n");
  
  #ifdef CFG_DRIVER_INF_NAME_CHANGE
-@@ -5366,7 +5388,7 @@
+@@ -5366,7 +5389,7 @@ static int initWlan(void)
  			      wlanRemove) == WLAN_STATUS_SUCCESS) ? 0 : -EIO);
  #ifdef CONFIG_MTK_EMI
  	/* Set WIFI EMI protection to consys permitted on system boot up */
@@ -978,3 +999,109 @@
  #endif
  
  /*******************************************************************************
+--- a/drivers/misc/mediatek/connectivity/fmradio/core/fm_module.c
++++ b/drivers/misc/mediatek/connectivity/fmradio/core/fm_module.c
+@@ -1603,5 +1603,6 @@ module_exit(mt_fm_exit);
+ #endif
+ EXPORT_SYMBOL(g_dbg_level);
+ MODULE_LICENSE("GPL");
++MODULE_VERSION("1.0");
+ MODULE_DESCRIPTION("MediaTek FM Driver");
+ MODULE_AUTHOR("Hongcheng <hongcheng.xia@MediaTek.com>");
+--- a/drivers/misc/mediatek/connectivity/gps/gps_dl_module.c
++++ b/drivers/misc/mediatek/connectivity/gps/gps_dl_module.c
+@@ -21,11 +21,7 @@
+ /*****************************************************************************/
+ static int gps_dl_mod_init(void)
+ {
+-	int ret = 0;
+-
+-	mtk_gps_data_link_devices_init();
+-
+-	return ret;
++	return mtk_gps_data_link_devices_init();
+ }
+ 
+ /*****************************************************************************/
+@@ -54,6 +50,7 @@ module_exit(gps_dl_mod_exit);
+ #endif
+ 
+ MODULE_LICENSE("GPL");
++MODULE_VERSION("1.0");
+ MODULE_AUTHOR("Hua Fu");
+ #endif
+ 
+--- a/drivers/misc/mediatek/connectivity/gps/data_link/linux/gps_data_link_devices.c
++++ b/drivers/misc/mediatek/connectivity/gps/data_link/linux/gps_data_link_devices.c
+@@ -290,7 +290,14 @@ static int gps_dl_devices_init(void)
+ 		result = gps_dl_cdev_setup(p_dev, link_id);
+ 		if (result) {
+ 			/* error happened */
+-			gps_dl_devices_exit();
++			while (link_id > 0) {
++				link_id--;
++				p_dev = gps_dl_device_get(link_id);
++				gps_dl_cdev_cleanup(p_dev, link_id);
++			}
++			unregister_chrdev_region(
++				MKDEV(gps_dl_devno_major, gps_dl_devno_minor),
++				GPS_DATA_LINK_NUM);
+ 			return result;
+ 		}
+ 	}
+@@ -336,8 +343,6 @@ void mtk_gps_data_link_devices_exit(void)
+ int mtk_gps_data_link_devices_init(void)
+ {
+ 	GDL_LOGI_INI("mtk_gps_data_link_devices_init");
+-	gps_dl_devices_init();
+-	/* GDL_ASSERT(false, 0, "test assert"); */
+-	return 0;
++	return gps_dl_devices_init();
+ }
+ 
+--- a/drivers/misc/mediatek/connectivity/gps/data_link/linux/gps_each_device.c
++++ b/drivers/misc/mediatek/connectivity/gps/data_link/linux/gps_each_device.c
+@@ -440,12 +440,18 @@ int gps_dl_cdev_setup(struct gps_each_device *dev, int index)
+ 	dev->cls = class_create(THIS_MODULE, dev->cfg.dev_name);
+ 	if (IS_ERR(dev->cls)) {
+ 		GDL_LOGE("class_create fail on %s", dev->cfg.dev_name);
++		dev->cls = NULL;
++		cdev_del(&dev->cdev);
+ 		return -1;
+ 	}
+ 
+ 	dev->dev = device_create(dev->cls, NULL, dev->devno, NULL, dev->cfg.dev_name);
+ 	if (IS_ERR(dev->dev)) {
+ 		GDL_LOGE("device_create fail on %s", dev->cfg.dev_name);
++		dev->dev = NULL;
++		class_destroy(dev->cls);
++		dev->cls = NULL;
++		cdev_del(&dev->cdev);
+ 		return -1;
+ 	}
+ 
+@@ -454,12 +460,12 @@ int gps_dl_cdev_setup(struct gps_each_device *dev, int index)
+ 
+ void gps_dl_cdev_cleanup(struct gps_each_device *dev, int index)
+ {
+-	if (dev->dev) {
++	if (!IS_ERR_OR_NULL(dev->dev)) {
+ 		device_destroy(dev->cls, dev->devno);
+ 		dev->dev = NULL;
+ 	}
+ 
+-	if (dev->cls) {
++	if (!IS_ERR_OR_NULL(dev->cls)) {
+ 		class_destroy(dev->cls);
+ 		dev->cls = NULL;
+ 	}
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/wmt_cdev_wifi.c
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/wmt_cdev_wifi.c
+@@ -82,6 +82,7 @@ static int32_t WIFI_devs = 1;
+ static int32_t WIFI_major = WIFI_DEV_MAJOR;
+ static dev_t wifi_devno;
+ module_param(WIFI_major, uint, 0);
++MODULE_VERSION(VERSION);
+ static struct cdev WIFI_cdev;
+ #if CREATE_NODE_DYNAMIC
+ static struct class *wmtwifi_class;
