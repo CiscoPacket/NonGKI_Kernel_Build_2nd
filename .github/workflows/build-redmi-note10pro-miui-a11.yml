@@ -161,7 +161,10 @@ jobs:
           sed -i 's/\r$//' \
             "$CONN/bt/mt66xx/connac2/btmtk_btif_main.c" \
             "$CONN/bt/mt66xx/connac2/btmtk_irq.c"
-          patch -p1 --batch < "$GITHUB_WORKSPACE/Patches/chopin_connectivity_builtin.patch"
+          PATCH_FILE="/tmp/Patches/chopin_connectivity_builtin.patch"
+          [ -f "$PATCH_FILE" ] || PATCH_FILE="$GITHUB_WORKSPACE/Patches/chopin_connectivity_builtin.patch"
+          test -f "$PATCH_FILE"
+          patch -p1 --batch < "$PATCH_FILE"
 
           DEFCONFIG="arch/arm64/configs/chopin_user_defconfig"
           grep -q '^CONFIG_WLAN_DRV_BUILD_IN=y$' "$DEFCONFIG" || echo "CONFIG_WLAN_DRV_BUILD_IN=y" >> "$DEFCONFIG"
